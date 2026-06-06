@@ -27,6 +27,7 @@ def sigmoid(x):
   """
 
   ### START CODE HERE
+  s = 1 / (1 + np.exp(-x))
   ### END CODE HERE
 
   return s
@@ -66,6 +67,22 @@ def naive_softmax_loss_and_gradient(center_word_vec,outside_word_idx,outside_vec
   ### to integer overflow.
   
   ### START CODE HERE
+  u_o = outside_vectors[outside_word_idx]
+  v_c = center_word_vec
+  U = outside_vectors
+
+  y_hat = softmax(U.dot(v_c))
+  
+  y = np.zeros_like(y_hat)
+  y[outside_word_idx] = 1
+  
+  loss = -np.log(y_hat[outside_word_idx])
+
+  grad_center_vec = U.T.dot(y_hat - y) #weighted sum of all outside vectors, where the weights are the errors (y_hat - y) producing a vector of the same dimension as v_c
+
+  #grad_outside_vecs = (y_hat - y).reshape((-1, 1)).dot(v_c.reshape((1, -1))) #each row of grad_outside_vecs is the error (y_hat - y) for that outside word multiplied by the center word vector v_c
+  # OR
+  grad_outside_vecs = np.outer((y_hat - y), v_c)
   ### END CODE HERE
 
   return loss, grad_center_vec, grad_outside_vecs
@@ -101,8 +118,9 @@ def neg_sampling_loss_and_gradient(center_word_vec,outside_word_idx,outside_vect
   t = sigmoid(vecs.dot(center_word_vec) * labels)
   loss = -np.sum(np.log(t))
 
-  delta = labels * (t - 1)
+  delta = labels * (t - 1) # Prediction minus true label: Gives vector of errors
   grad_center_vec = delta.reshape((1, K + 1)).dot(vecs).flatten()
+
   grad_outside_vecs_temp = delta.reshape((K + 1, 1)).dot(center_word_vec.reshape(
     (1, center_word_vec.shape[0])))
   for k in range(K + 1):
@@ -143,6 +161,13 @@ def skipgram(current_center_word, outside_words, word2ind, center_word_vectors, 
   grad_outside_vectors = np.zeros(outside_vectors.shape)
 
   ### START CODE HERE
+  for outside_word in outside_words:
+    outside_word_idx = word2ind[outside_word]
+    curr_loss, curr_grad_center_vec, curr_grad_outside_vecs = word2vec_loss_and_gradient(center_word_vec = center_word_vectors[word2ind[current_center_word]], outside_word_idx = outside_word_idx, outside_vectors = outside_vectors, dataset = dataset)
+
+    loss += curr_loss
+    grad_center_vecs[word2ind[current_center_word]] += curr_grad_center_vec
+    grad_outside_vectors += curr_grad_outside_vecs
   ### END CODE HERE
 
   return loss, grad_center_vecs, grad_outside_vectors
@@ -224,7 +249,7 @@ def sgd(f, x0, step, iterations, postprocessing=None, use_saved=False,PRINT_EVER
     start_iter, oldx, state = load_saved_params()
     if start_iter > 0:
       x0 = oldx
-      step *= 0.5 ** (start_iter / ANNEAL_EVERY)
+      step *= 0.5 ** (start_iter / ANNEAL_EVERY) # Annealing means reducing the learning rate over time, here we reduce it by half every ANNEAL_EVERY iterations.
 
     if state:
       random.setstate(state)
@@ -243,6 +268,8 @@ def sgd(f, x0, step, iterations, postprocessing=None, use_saved=False,PRINT_EVER
 
     loss = None
     ### START CODE HERE
+    loss, grad = f(x)
+    x -= step * grad
     ### END CODE HERE
 
     x = postprocessing(x)
